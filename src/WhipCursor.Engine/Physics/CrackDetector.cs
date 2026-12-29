@@ -27,9 +27,6 @@ public sealed class CrackDetector
         return true;
     }
 
-    public void Reset()
-    {
-        _slowedDown = true;
-        _stepsSinceCrack = PauseSteps;
-    }
+    /// <summary>No crack for a moment, as if one had just happened.</summary>
+    public void Pause() => _stepsSinceCrack = 0;
 }

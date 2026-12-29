@@ -9,13 +9,16 @@ public sealed record MousePath(string Name, double Seconds, Func<double, Vec2> A
     public static MousePath SlowPointing { get; } = new("slow pointing", 3, t =>
         Start + new Vec2(60f * MathF.Sin((float)t * 4f), 60f * (1f - MathF.Cos((float)t * 4f))));
 
-    /// <summary>One smooth move across most of the screen, slow at both ends like a hand movement.</summary>
-    public static MousePath Reach(float distance = 900f, double seconds = 0.6) =>
-        new($"reach {distance} in {seconds}s", seconds, t => Start + new Vec2(distance * Smooth(t / seconds), 0f));
+    public static readonly Vec2[] Directions =
+        [new(1, 0), new(-1, 0), new(0, -1), new(0, 1), new(0.7071f, 0.7071f), new(0.7071f, -0.7071f)];
 
-    /// <summary>A sharp sideways flick, ending where the hand stops.</summary>
-    public static MousePath Flick(float distance = 350f, double seconds = 0.06) =>
-        new($"flick {distance} in {seconds}s", seconds, t => Start + new Vec2(distance * Smooth(t / seconds), 0f));
+    /// <summary>One smooth move across most of the screen, slow at both ends like a hand movement.</summary>
+    public static MousePath Reach(float distance = 900f, double seconds = 0.6, Vec2? direction = null) =>
+        new($"reach {distance} in {seconds}s", seconds, t => Start + (direction ?? new Vec2(1, 0)) * (distance * Smooth(t / seconds)));
+
+    /// <summary>A sharp flick, ending where the hand stops.</summary>
+    public static MousePath Flick(float distance = 350f, double seconds = 0.06, Vec2? direction = null) =>
+        new($"flick {distance} in {seconds}s", seconds, t => Start + (direction ?? new Vec2(1, 0)) * (distance * Smooth(t / seconds)));
 
     /// <summary>Straight moves that turn every fifteenth of a second, some of them fast enough to crack.</summary>
     public static MousePath Zigzag { get; } = new("zigzag", 1, t =>

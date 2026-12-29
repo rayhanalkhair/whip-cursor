@@ -39,7 +39,11 @@ public class WhipSimulatorTests
     public void Flick_CracksExactlyOnce(float length, float flick, int grip)
     {
         foreach (int rate in FrameRates)
-            Assert.Equal(1, Play(NewSimulator(length, flick, grip), MousePath.Flick(), rate));
+            foreach (var direction in MousePath.Directions)
+            {
+                int cracks = Play(NewSimulator(length, flick, grip), MousePath.Flick(direction: direction), rate);
+                Assert.True(cracks == 1, $"{cracks} cracks towards {direction} at {rate} fps");
+            }
     }
 
     [Theory]
@@ -49,7 +53,11 @@ public class WhipSimulatorTests
         foreach (int rate in FrameRates)
         {
             Assert.Equal(0, Play(NewSimulator(length, flick, grip), MousePath.SlowPointing, rate));
-            Assert.Equal(0, Play(NewSimulator(length, flick, grip), MousePath.Reach(900f, 0.8), rate));
+            foreach (var direction in MousePath.Directions)
+            {
+                int cracks = Play(NewSimulator(length, flick, grip), MousePath.Reach(900f, 0.8, direction), rate);
+                Assert.True(cracks == 0, $"{cracks} cracks towards {direction} at {rate} fps");
+            }
         }
     }
 
@@ -58,7 +66,8 @@ public class WhipSimulatorTests
     {
         foreach (float length in new[] { 80f, 120f, 180f })
             foreach (float flick in new[] { 5000f, 7000f })
-                Assert.Equal(0, Play(NewSimulator(length, flick), MousePath.Reach(900f, 0.6), 60));
+                foreach (var direction in MousePath.Directions)
+                    Assert.Equal(0, Play(NewSimulator(length, flick), MousePath.Reach(900f, 0.6, direction), 60));
     }
 
     [Fact]
@@ -138,6 +147,57 @@ public class WhipSimulatorTests
         {
             float apart = (slowTips[i] - fastTips[i]).Length;
             Assert.True(apart <= 120f * 0.05f, $"{(i + 1) / 15.0:0.00}s: {apart:0.0} px apart");
+        }
+    }
+
+    [Fact]
+    public void CurvedReach_StaysWithinTenPercent_At60And165Frames()
+    {
+        // Looser than the test above: at 60 frames a second the curve arrives as fewer, longer straight pieces.
+        var path = MousePath.Reach(900f, 0.8);
+        var slow = NewSimulator();
+        var fast = NewSimulator();
+        var slowTips = new List<Vec2>();
+        var fastTips = new List<Vec2>();
+        var pose = new Vec2[Rope.PointCount];
+        Play(slow, path, 60, i => { if (i % 4 == 0) { slow.GetPose(pose); slowTips.Add(pose[^1]); } });
+        Play(fast, path, 165, i => { if (i % 11 == 0) { fast.GetPose(pose); fastTips.Add(pose[^1]); } });
+
+        Assert.All(slowTips.Zip(fastTips), pair => Assert.True((pair.First - pair.Second).Length <= 12f));
+    }
+
+    [Fact]
+    public void ExtremeFlick_NeverCracksTwice()
+    {
+        foreach (float distance in new[] { 600f, 750f, 780f, 1000f })
+            foreach (int rate in FrameRates)
+                Assert.InRange(Play(NewSimulator(flick: 3500f), MousePath.Flick(distance, 0.05), rate), 0, 1);
+    }
+
+    [Fact]
+    public void PointerJump_AsksForOneMoreDrawing()
+    {
+        var simulator = NewSimulator();
+        var far = MousePath.Start + new Vec2(1920, 0);
+
+        Assert.False(simulator.Advance(far, 1.0 / 60).IsSettled);
+        Assert.Equal(far + new Vec2(0, 120), simulator.Rope.Tip);
+    }
+
+    [Theory]
+    [InlineData(0.2)]
+    [InlineData(1)]
+    [InlineData(3600)]
+    public void PointerMovedDuringAPause_DoesNotCrack(double pause)
+    {
+        foreach (float distance in new[] { 100f, 300f, 500f })
+        {
+            var simulator = NewSimulator(flick: 3500f);
+            var end = MousePath.Start + new Vec2(distance, 0);
+            int cracks = simulator.Advance(end, pause).Cracks;
+            for (int i = 0; i < 120; i++) cracks += simulator.Advance(end, 1.0 / 60).Cracks;
+
+            Assert.Equal(0, cracks);
         }
     }
 

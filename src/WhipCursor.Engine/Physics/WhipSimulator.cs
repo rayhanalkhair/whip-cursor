@@ -15,10 +15,16 @@ public sealed class WhipSimulator
     private const float GravityDip = 900f;
     private const float SettledSpeedDip = 5f;
 
-    // The flick setting keeps the numbers of v0.1.0, but this rope's tip runs about 1.4 times faster for the same
-    // hand movement. Measured by playing the same made-up paths through both engines.
-    private const float TipSpeedPerFlickSpeed = 1.4f;
+    // How fast the tip gets, compared with the flick setting, when the hand does what that setting asks for.
+    // Sideways the whip lashes out and the tip gains speed, more so when it is long. Straight up or down it only
+    // follows the hand. Measured by playing the same made-up paths through this engine and v0.1.0, so the
+    // setting keeps its old numbers.
+    private const float SidewaysGain = 1.4f;
+    private const float UpDownGain = 0.9f;
     private const float ReferenceLengthDip = 120f;
+
+    // The hand's direction is remembered for about a tenth of a second, because the tip often peaks after it stops.
+    private const float HandMemoryPerStep = 0.96f;
 
     // No hand moves this far or this fast in one frame, so the pointer was moved by a program or changed monitor.
     private const float JumpDip = 800f;
@@ -29,6 +35,8 @@ public sealed class WhipSimulator
     private readonly CrackDetector _detector = new();
     private readonly Rope _rope;
     private WhipBehaviour _behaviour;
+    private float _sidewaysGain;
+    private Vec2 _handMovement; // recent movement sideways (X) and up or down (Y), both without a sign
     private Vec2 _mouse;
 
     public WhipSimulator(Vec2 mouse, WhipBehaviour behaviour)
@@ -47,25 +55,28 @@ public sealed class WhipSimulator
         _rope.SetLength(behaviour.LengthDip * behaviour.Scale);
         _rope.GripSegments = behaviour.GripSegments;
         _rope.Gravity = GravityDip * behaviour.Scale;
-        // A longer whip has a faster tip. Allowing for that keeps the flick needed the same at every length.
-        float lengthFactor = MathF.Sqrt(behaviour.LengthDip / ReferenceLengthDip);
-        _detector.CrackSpeed = behaviour.FlickSpeedDip * TipSpeedPerFlickSpeed * lengthFactor * behaviour.Scale;
+        _sidewaysGain = SidewaysGain * MathF.Sqrt(behaviour.LengthDip / ReferenceLengthDip);
+        _detector.CrackSpeed = behaviour.FlickSpeedDip * behaviour.Scale;
     }
 
+    /// <summary>Hangs the whip at rest from a new place. It cannot crack for a moment after.</summary>
     public void Reset(Vec2 mouse)
     {
         _mouse = mouse;
         _rope.Reset(mouse);
-        _detector.Reset();
+        _handMovement = Vec2.Zero;
+        _detector.Pause();
         _clock.Reset();
     }
 
     public WhipFrame Advance(Vec2 mouse, double elapsedSeconds)
     {
-        if (IsJump((mouse - _mouse).Length / _behaviour.Scale, elapsedSeconds))
+        // After a long pause nobody knows how the mouse got here, so it is not played as one fast move.
+        bool movedDuringPause = elapsedSeconds > StepClock.MaxElapsedSeconds && mouse != _mouse;
+        if (movedDuringPause || IsJump((mouse - _mouse).Length / _behaviour.Scale, elapsedSeconds))
         {
             Reset(mouse);
-            return new WhipFrame(0, _rope.Tip, 0f, IsSettled: true);
+            return new WhipFrame(0, _rope.Tip, 0f, IsSettled: false); // the whip moved, so it must be drawn again
         }
 
         double leftover = _clock.Fraction;
@@ -78,10 +89,13 @@ public sealed class WhipSimulator
         {
             // Where the mouse was at the moment of this step, so the result does not depend on the frame rate.
             float progress = (float)Math.Clamp((i - leftover) / frameSteps, 0, 1);
-            _rope.Step(Vec2.Lerp(_mouse, mouse, progress));
+            var hand = Vec2.Lerp(_mouse, mouse, progress);
+            var moved = hand - _rope.Points[0];
+            _handMovement = _handMovement * HandMemoryPerStep + new Vec2(MathF.Abs(moved.X), MathF.Abs(moved.Y));
+            _rope.Step(hand);
 
             var velocity = _rope.TipVelocity;
-            if (!_detector.Step(velocity.Length)) continue;
+            if (!_detector.Step(velocity.Length / TipGain())) continue;
             cracks++;
             crackPosition = _rope.Tip;
             crackDirection = velocity.Angle;
@@ -102,6 +116,14 @@ public sealed class WhipSimulator
         var offset = _mouse - pose[0];
         for (int i = 0; i < pose.Length; i++) pose[i] += offset;
         pose[0] = _mouse;
+    }
+
+    private float TipGain()
+    {
+        float total = _handMovement.Length;
+        if (total < 1e-3f) return _sidewaysGain;
+        float upDown = 1f - _handMovement.X / total;
+        return _sidewaysGain + (UpDownGain - _sidewaysGain) * upDown * upDown;
     }
 
     private static bool IsJump(float distanceDip, double elapsedSeconds) =>
