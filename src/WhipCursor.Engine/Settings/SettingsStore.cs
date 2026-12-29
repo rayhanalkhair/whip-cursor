@@ -10,6 +10,8 @@ namespace WhipCursor.Engine.Settings;
 public sealed class SettingsStore(string path, Action<string> log)
 {
     private const int CurrentVersion = 2;
+    private const int ReadAttempts = 4;
+    private const int ReadRetryMilliseconds = 50;
 
     private static readonly JsonSerializerOptions WriteOptions = new()
     {
@@ -20,14 +22,18 @@ public sealed class SettingsStore(string path, Action<string> log)
     private readonly string _path = Path.GetFullPath(path);
     private bool _originalIsSafe;
 
+    /// <summary>True when the file exists but could not be read, so <see cref="Load"/> gave defaults instead.</summary>
+    public bool LoadFailed { get; private set; }
+
     /// <summary>Never throws. A missing or unreadable file gives the defaults.</summary>
     public WhipSettings Load()
     {
+        LoadFailed = false;
         try
         {
             if (!File.Exists(_path)) return new WhipSettings();
 
-            string text = File.ReadAllText(_path);
+            string text = ReadPatiently();
             if (Parse(text) is { } root) return (IsV1(root) ? ReadV1(root) : ReadV2(root)).Clamped();
 
             File.Copy(_path, SiblingPath("bad"), overwrite: true);
@@ -35,6 +41,8 @@ public sealed class SettingsStore(string path, Action<string> log)
         }
         catch (Exception ex) when (IsFileError(ex))
         {
+            LoadFailed = true;
+            _originalIsSafe = false;
             log($"The settings file could not be read. Using defaults. {ex.Message}");
         }
         return new WhipSettings();
@@ -61,11 +69,30 @@ public sealed class SettingsStore(string path, Action<string> log)
         }
     }
 
+    // Antivirus and sync tools can hold a file for a moment, just when the app starts with Windows.
+    private string ReadPatiently()
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(_path);
+            }
+            catch (IOException) when (attempt < ReadAttempts)
+            {
+                Thread.Sleep(ReadRetryMilliseconds);
+            }
+        }
+    }
+
     private void KeepOriginal()
     {
         if (_originalIsSafe) return;
         if (File.Exists(_path))
         {
+            // The settings about to be written started from defaults, not from this file.
+            if (LoadFailed) File.Copy(_path, SiblingPath("unread"), overwrite: true);
+
             var root = Parse(File.ReadAllText(_path));
             if (root is null) File.Copy(_path, SiblingPath("bad"), overwrite: true);
             else if (IsV1(root.Value) && !File.Exists(SiblingPath("v1"))) File.Copy(_path, SiblingPath("v1"));

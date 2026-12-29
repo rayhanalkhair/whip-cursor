@@ -209,6 +209,33 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void FileLockedOnlyAtLaunch_IsCopiedBeforeItIsReplaced()
+    {
+        Assert.True(NewStore().TrySave(new WhipSettings { VolumePercent = 10, Style = WhipStyle.Bullwhip }, out _));
+        string original = File.ReadAllText(FilePath);
+        var store = NewStore();
+        using (File.Open(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Equal(new WhipSettings(), store.Load());
+
+        Assert.True(store.LoadFailed);
+        Assert.True(store.TrySave(new WhipSettings { VolumePercent = 90 }, out _));
+        Assert.Equal(original, File.ReadAllText(Path.Combine(_dir, "settings.unread.json")));
+    }
+
+    [Fact]
+    public async Task FileLockedForAMoment_IsStillRead()
+    {
+        Assert.True(NewStore().TrySave(new WhipSettings { VolumePercent = 10 }, out _));
+        var locked = File.Open(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var release = Task.Run(async () => { await Task.Delay(60); await locked.DisposeAsync(); });
+        var store = NewStore();
+
+        Assert.Equal(10, store.Load().VolumePercent);
+        Assert.False(store.LoadFailed);
+        await release;
+    }
+
+    [Fact]
     public void LockedFile_IsNotReplacedByDefaults()
     {
         Assert.True(NewStore().TrySave(new WhipSettings { VolumePercent = 10 }, out _));
