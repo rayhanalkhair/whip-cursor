@@ -13,6 +13,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhipCursor.Tests", "tests\W
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhipCursor", "src\WhipCursor\WhipCursor.csproj", "{7A3C9B7A-6244-4FEF-8B11-3AF0DAD12CFB}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhipCursor.Engine", "src\WhipCursor.Engine\WhipCursor.Engine.csproj", "{14B17FDC-0D53-44C4-B280-4DAA746B5742}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhipCursor.Engine.Tests", "tests\WhipCursor.Engine.Tests\WhipCursor.Engine.Tests.csproj", "{93824D67-E30A-4CFB-AC11-C771B320B588}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -34,10 +38,23 @@ Global
 		{7A3C9B7A-6244-4FEF-8B11-3AF0DAD12CFB}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{7A3C9B7A-6244-4FEF-8B11-3AF0DAD12CFB}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{7A3C9B7A-6244-4FEF-8B11-3AF0DAD12CFB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{14B17FDC-0D53-44C4-B280-4DAA746B5742}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{14B17FDC-0D53-44C4-B280-4DAA746B5742}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{14B17FDC-0D53-44C4-B280-4DAA746B5742}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{14B17FDC-0D53-44C4-B280-4DAA746B5742}.Release|Any CPU.Build.0 = Release|Any CPU
+		{93824D67-E30A-4CFB-AC11-C771B320B588}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{93824D67-E30A-4CFB-AC11-C771B320B588}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{93824D67-E30A-4CFB-AC11-C771B320B588}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{93824D67-E30A-4CFB-AC11-C771B320B588}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{6929979B-65BE-4039-8AF4-BCD09C826917} = {50439BEC-D767-4433-8888-ECBC764B0162}
 		{782E52FC-FDA9-4E92-9869-D7E78B588EF3} = {37978165-E276-4684-B960-BC82C7E3926B}
 		{7A3C9B7A-6244-4FEF-8B11-3AF0DAD12CFB} = {50439BEC-D767-4433-8888-ECBC764B0162}
+		{14B17FDC-0D53-44C4-B280-4DAA746B5742} = {50439BEC-D767-4433-8888-ECBC764B0162}
+		{93824D67-E30A-4CFB-AC11-C771B320B588} = {37978165-E276-4684-B960-BC82C7E3926B}
 	EndGlobalSection
 EndGlobal
