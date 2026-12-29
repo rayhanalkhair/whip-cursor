@@ -34,7 +34,7 @@ The whip can't be drawn over exclusive-fullscreen games, admin (elevated) window
 
 ## Build
 
-Needs the .NET 8 SDK.
+Needs the .NET 10 SDK.
 
     dotnet test
     dotnet run --project src/WhipCursor
