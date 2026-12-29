@@ -15,5 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\WhipCursor.Engine\WhipCursor.Engine.csproj" />
+    <ProjectReference Include="..\..\src\WhipCursor.Core\WhipCursor.Core.csproj" />
   </ItemGroup>
 </Project>
